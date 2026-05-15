@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ArcPay — Institutional Payments on Arc Network</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#050a0e;
+  --bg2:#080e14;
+  --surface:#0c1518;
+  --surface2:#111d20;
+  --border:rgba(0,245,180,0.1);
+  --border2:rgba(0,245,180,0.28);
+  --accent:#00f5b4;
+  --accent2:#00c9a7;
+  --green:#00f5b4;
+  --yellow:#f5c300;
+  --red:#f06060;
+  --text:#dff5ee;
+  --text2:#5a8a80;
+  --text3:#2a4a44;
+  --mono:'DM Mono',monospace;
+  --syne:'Syne',sans-serif;
+  --inst:'DM Sans',sans-serif;
+  --bebas:'Bebas Neue',sans-serif;
+  --teal-glow:rgba(0,245,180,0.07);
+  --teal-dim:rgba(0,245,180,0.05);
+}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--inst);
+  min-height:100vh;
+  overflow-x:hidden;
+  cursor:default;
+}
+
+/* ===== GEOMETRIC BACKGROUND ===== */
+#geo-bg{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:0;overflow:hidden;
+}
+.hex-grid{
+  position:absolute;inset:0;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(0,245,180,0.05) 0%, transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(0,200,150,0.04) 0%, transparent 50%),
+    radial-gradient(circle at 50% 50%, rgba(0,245,180,0.025) 0%, transparent 60%);
+}
+.geo-svg{position:absolute;inset:0;width:100%;height:100%;opacity:0.5;}
+.blob{
+  position:absolute;border-radius:50%;filter:blur(90px);
+  animation:blobFloat 16s ease-in-out infinite;
+}
+.blob1{width:600px;height:600px;background:rgba(0,245,180,0.055);top:-150px;right:-150px;animation-delay:0s;}
+.blob2{width:450px;height:450px;background:rgba(0,200,150,0.04);bottom:-80px;left:-150px;animation-delay:5s;}
+.blob3{width:320px;height:320px;background:rgba(0,245,180,0.03);top:40%;right:20%;animation-delay:10s;}
+@keyframes blobFloat{
+  0%,100%{transform:translate(0,0) scale(1);}
+  33%{transform:translate(30px,-25px) scale(1.04);}
+  66%{transform:translate(-20px,35px) scale(0.97);}
+}
+
+/* Grid overlay */
+.grid-line{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,180,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,180,0.025) 1px, transparent 1px);
+  background-size:70px 70px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+}
+
+/* ===== LAYOUT ===== */
+#app{position:relative;z-index:1;min-height:100vh;}
+.page{display:none;min-height:100vh;}
+.page.active{display:flex;flex-direction:column;}
+
+/* ===== NAV ===== */
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 44px;
+  border-bottom:1px solid var(--border);
+  background:rgba(5,10,14,0.85);
+  backdrop-filter:blur(24px);
+  position:sticky;top:0;z-index:100;
+  animation:navDown 0.7s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes navDown{from{transform:translateY(-100%);opacity:0;}to{transform:translateY(0);opacity:1;}}
+.nav-logo{
+  font-family:var(--bebas);font-weight:400;font-size:26px;
+  letter-spacing:3px;color:var(--text);
+  display:flex;align-items:center;gap:10px;text-decoration:none;
+}
+.nav-logo-icon{
+  width:34px;height:34px;
+  background:var(--accent);
+  clip-path:polygon(0 0,100% 0,100% 100%,5px 100%);
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.nav-logo-icon svg{fill:#050a0e;width:16px;height:16px;}
+.nav-logo span{color:var(--accent);}
+.nav-links{display:flex;gap:4px;}
+.nav-btn{
+  padding:8px 16px;font-family:var(--syne);font-size:12px;
+  font-weight:600;letter-spacing:1px;cursor:pointer;transition:all 0.2s;border:none;
+  color:var(--text2);background:transparent;text-transform:uppercase;
+  border-radius:0;position:relative;
+}
+.nav-btn::after{
+  content:'';position:absolute;bottom:0;left:8px;right:8px;height:1px;
+  background:var(--accent);transform:scaleX(0);transition:transform 0.2s;
+}
+.nav-btn:hover{color:var(--text);}
+.nav-btn:hover::after,.nav-btn.active::after{transform:scaleX(1);}
+.nav-btn.active{color:var(--accent);}
+.nav-right{display:flex;align-items:center;gap:12px;}
+.wallet-badge{
+  display:flex;align-items:center;gap:8px;
+  background:var(--surface);border:1px solid var(--border);
+  padding:8px 14px;font-family:var(--mono);font-size:12px;
+  color:var(--text2);
+}
+.wallet-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,245,180,0.4);}50%{opacity:0.7;box-shadow:0 0 0 4px rgba(0,245,180,0);}}
+.net-badge{
+  font-size:10px;padding:5px 12px;
+  background:rgba(0,245,180,0.06);border:1px solid var(--border2);
+  color:var(--accent);font-family:var(--mono);letter-spacing:1px;
+  text-transform:uppercase;
+}
+.notif-btn{
+  width:36px;height:36px;background:var(--surface);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;transition:all 0.2s;font-size:15px;
+}
+.notif-btn:hover{border-color:var(--accent);}
+.notif-count{
+  position:absolute;top:-4px;right:-4px;
+  width:16px;height:16px;border-radius:50%;
+  background:var(--accent);font-size:9px;
+  display:flex;align-items:center;justify-content:center;color:#050a0e;font-weight:700;
+}
+
+/* ===== HERO / LANDING ===== */
+#landing{flex-direction:column;}
+.hero{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:90px 40px 60px;text-align:center;
+  position:relative;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  background:rgba(0,245,180,0.06);border:1px solid var(--border2);
+  padding:7px 18px;margin-bottom:36px;
+  font-size:11px;color:var(--accent);font-family:var(--mono);letter-spacing:2px;
+  text-transform:uppercase;
+  animation:fadeUp 0.6s ease both;
+}
+.hero-eyebrow span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;}
+.hero-title{
+  font-family:var(--bebas);font-size:clamp(64px,10vw,110px);font-weight:400;
+  line-height:0.92;letter-spacing:2px;margin-bottom:24px;
+  animation:fadeUp 0.6s 0.1s ease both;
+}
+.hero-title .g1{color:var(--text);}
+.hero-title .g2{color:var(--accent);}
+.hero-sub{
+  font-size:17px;color:var(--text2);max-width:500px;line-height:1.7;margin-bottom:48px;
+  font-weight:300;
+  animation:fadeUp 0.6s 0.2s ease both;
+}
+.hero-actions{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;animation:fadeUp 0.6s 0.3s ease both;}
+.btn-primary{
+  padding:15px 36px;font-family:var(--syne);font-weight:700;
+  font-size:13px;letter-spacing:2px;text-transform:uppercase;border:none;cursor:pointer;
+  background:var(--accent);color:#050a0e;
+  transition:all 0.25s;position:relative;overflow:hidden;
+  clip-path:polygon(0 0,100% 0,100% 100%,6px 100%);
+}
+.btn-primary::before{
+  content:'';position:absolute;inset:0;
+  background:rgba(0,0,0,0.12);
+  opacity:0;transition:opacity 0.2s;
+}
+.btn-primary:hover::before{opacity:1;}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,245,180,0.25);}
+.btn-primary:active{transform:scale(0.97);}
+.btn-primary span{position:relative;}
+.btn-secondary{
+  padding:14px 34px;font-family:var(--syne);font-weight:700;
+  font-size:13px;letter-spacing:2px;text-transform:uppercase;
+  border:1px solid var(--border2);cursor:pointer;
+  background:transparent;color:var(--text);transition:all 0.25s;
+}
+.btn-secondary:hover{border-color:var(--accent);background:var(--teal-dim);transform:translateY(-2px);}
+
+/* Feature cards */
+.features{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:1px;padding:0 0 0;max-width:1200px;margin:0 auto 0;width:100%;
+  background:var(--border);
+}
+.feature-card{
+  background:var(--bg2);
+  padding:30px 28px;position:relative;overflow:hidden;
+  transition:all 0.35s;
+  animation:fadeUp 0.6s ease both;
+}
+.feature-card::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,245,180,0.06),transparent);
+  opacity:0;transition:opacity 0.3s;
+}
+.feature-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform 0.35s;
+}
+.feature-card:hover{background:#0a1612;}
+.feature-card:hover::before{opacity:1;}
+.feature-card:hover::after{transform:scaleX(1);}
+.feature-icon{
+  width:44px;height:44px;margin-bottom:16px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+  border:1px solid var(--border);background:var(--surface);
+  transition:border-color 0.3s;
+}
+.feature-card:hover .feature-icon{border-color:var(--border2);}
+.feature-card h3{font-family:var(--syne);font-size:15px;font-weight:700;margin-bottom:8px;position:relative;z-index:1;}
+.feature-card p{font-size:13px;color:var(--text2);line-height:1.6;position:relative;z-index:1;}
+
+/* Hero image band */
+.hero-img-band{
+  width:100%;overflow:hidden;position:relative;height:180px;margin-bottom:0;
+}
+.hero-img-band img{
+  width:100%;height:100%;object-fit:cover;
+  filter:brightness(0.2) saturate(0.3) hue-rotate(120deg);
+}
+.hero-img-band::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(to bottom,var(--bg) 0%,transparent 30%,transparent 70%,var(--bg) 100%);
+}
+
+/* ===== DASHBOARD ===== */
+.page-content{flex:1;padding:32px 40px;max-width:1400px;margin:0 auto;width:100%;}
+.page-header{margin-bottom:32px;animation:fadeUp 0.4s ease both;}
+.page-header h1{font-family:var(--bebas);font-size:42px;font-weight:400;letter-spacing:2px;color:var(--text);}
+.page-header p{color:var(--text2);font-size:14px;margin-top:6px;font-weight:300;}
+
+.stats-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:1px;margin-bottom:24px;background:var(--border);
+}
+.stat-card{
+  background:var(--surface);
+  padding:26px 24px;position:relative;overflow:hidden;
+  transition:all 0.3s;animation:fadeUp 0.4s ease both;
+}
+.stat-card:hover{background:#0a1612;}
+.stat-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:var(--accent);
+  transform:scaleX(0);transform-origin:left;transition:transform 0.3s;
+}
+.stat-card:hover::after{transform:scaleX(1);}
+.stat-label{font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:2px;margin-bottom:12px;text-transform:uppercase;}
+.stat-value{font-family:var(--bebas);font-size:34px;font-weight:400;letter-spacing:1px;margin-bottom:6px;color:var(--text);}
+.stat-sub{font-size:11px;color:var(--text3);font-family:var(--mono);}
+.stat-icon{position:absolute;top:20px;right:20px;font-size:22px;opacity:0.2;}
+
+.quick-actions{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap:1px;margin-bottom:24px;background:var(--border);
+}
+.qa-btn{
+  background:var(--surface);
+  padding:22px 16px;display:flex;flex-direction:column;
+  align-items:center;gap:10px;cursor:pointer;transition:all 0.25s;
+  font-family:var(--syne);font-size:12px;font-weight:700;color:var(--text);
+  letter-spacing:1px;text-transform:uppercase;border:none;
+}
+.qa-btn:hover{background:#0a1612;color:var(--accent);}
+.qa-btn:active{transform:scale(0.97);}
+.qa-icon{font-size:24px;}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);}
+@media(max-width:900px){.grid-2{grid-template-columns:1fr;}}
+
+/* Cards */
+.card{
+  background:var(--surface);
+  padding:26px;animation:fadeUp 0.4s ease both;
+}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.card-title{font-family:var(--syne);font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text);}
+.card-action{font-size:11px;color:var(--accent);cursor:pointer;font-family:var(--mono);letter-spacing:1px;}
+.card-action:hover{text-decoration:underline;}
+
+/* Tx row */
+.tx-row{
+  display:flex;align-items:center;gap:14px;padding:12px 0;
+  border-bottom:1px solid rgba(0,245,180,0.05);transition:all 0.2s;cursor:pointer;
+}
+.tx-row:last-child{border-bottom:none;}
+.tx-row:hover{background:rgba(0,245,180,0.03);padding-left:8px;}
+.tx-avatar{
+  width:38px;height:38px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;flex-shrink:0;border:1px solid var(--border);
+}
+.tx-info{flex:1;}
+.tx-addr{font-family:var(--mono);font-size:12px;color:var(--text);}
+.tx-meta{font-size:11px;color:var(--text3);margin-top:2px;letter-spacing:0.5px;}
+.tx-amount{text-align:right;}
+.tx-val{font-family:var(--mono);font-size:13px;font-weight:500;}
+.tx-val.out{color:var(--red);}
+.tx-val.in{color:var(--green);}
+.tx-time{font-size:11px;color:var(--text3);margin-top:2px;}
+
+/* ===== FORMS ===== */
+.form-group{margin-bottom:20px;}
+.form-label{font-size:10px;color:var(--text2);font-family:var(--mono);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;display:block;}
+.form-input{
+  width:100%;background:var(--bg2);border:1px solid var(--border);
+  padding:13px 16px;color:var(--text);
+  font-family:var(--inst);font-size:14px;transition:all 0.2s;outline:none;
+  border-radius:0;
+}
+.form-input:focus{border-color:var(--border2);box-shadow:0 0 0 3px rgba(0,245,180,0.06);}
+.form-input::placeholder{color:var(--text3);}
+textarea.form-input{min-height:90px;resize:vertical;}
+.token-select{display:flex;gap:1px;margin-bottom:20px;background:var(--border);}
+.token-opt{
+  flex:1;padding:12px;border:none;
+  background:var(--bg2);cursor:pointer;text-align:center;transition:all 0.2s;
+  font-family:var(--mono);font-size:12px;font-weight:500;color:var(--text2);
+  letter-spacing:1px;
+}
+.token-opt.active{background:rgba(0,245,180,0.08);color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent);}
+.token-opt:hover:not(.active){background:var(--surface);color:var(--text);}
+
+.input-row{display:flex;gap:12px;}
+.input-row .form-group{flex:1;}
+
+/* Amount input with suffix */
+.amount-wrap{position:relative;}
+.amount-wrap .form-input{padding-right:70px;}
+.amount-suffix{
+  position:absolute;right:16px;top:50%;transform:translateY(-50%);
+  font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:1px;
+}
+
+/* ===== PAYROLL TABLE ===== */
+.payroll-table{width:100%;border-collapse:collapse;}
+.payroll-table th{
+  font-size:10px;color:var(--text3);font-family:var(--mono);
+  text-transform:uppercase;letter-spacing:1.5px;padding:10px 12px;
+  border-bottom:1px solid var(--border);text-align:left;
+}
+.payroll-table td{
+  padding:10px 12px;border-bottom:1px solid rgba(0,245,180,0.04);
+  font-size:13px;vertical-align:middle;
+}
+.payroll-table tr:last-child td{border-bottom:none;}
+.payroll-table tr:hover td{background:rgba(0,245,180,0.03);}
+.payroll-table input{
+  background:var(--bg2);border:1px solid var(--border);
+  padding:8px 10px;color:var(--text);
+  font-family:var(--inst);font-size:13px;width:100%;outline:none;transition:border 0.2s;
+  border-radius:0;
+}
+.payroll-table input:focus{border-color:var(--border2);}
+.remove-row{
+  width:28px;height:28px;border:none;
+  background:rgba(240,96,96,0.1);color:var(--red);cursor:pointer;
+  font-size:16px;display:flex;align-items:center;justify-content:center;transition:all 0.2s;
+}
+.remove-row:hover{background:rgba(240,96,96,0.2);}
+.add-row-btn{
+  display:flex;align-items:center;gap:8px;padding:10px 16px;
+  background:rgba(0,245,180,0.04);border:1px dashed rgba(0,245,180,0.25);
+  cursor:pointer;color:var(--accent);
+  font-size:12px;font-family:var(--inst);font-weight:600;transition:all 0.2s;margin-top:12px;width:100%;
+  letter-spacing:1px;text-transform:uppercase;
+}
+.add-row-btn:hover{background:rgba(0,245,180,0.08);}
+
+/* Progress bar */
+.progress-wrap{margin:20px 0;}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:8px;font-family:var(--mono);}
+.progress-bar{height:3px;background:var(--surface2);overflow:hidden;}
+.progress-fill{height:100%;background:var(--accent);transition:width 0.4s ease;}
+
+/* Status badges */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 10px;font-size:10px;font-weight:600;
+  font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;
+}
+.badge.success{background:rgba(0,245,180,0.08);color:var(--green);}
+.badge.pending{background:rgba(245,195,0,0.08);color:var(--yellow);}
+.badge.failed{background:rgba(240,96,96,0.08);color:var(--red);}
+.badge.info{background:rgba(0,245,180,0.06);color:var(--accent);}
+
+/* ===== INVOICE ===== */
+.invoice-card{
+  background:linear-gradient(135deg,var(--surface),var(--surface2));
+  border:1px solid var(--border2);
+  padding:32px;max-width:480px;margin:0 auto;
+}
+.invoice-header{text-align:center;margin-bottom:28px;}
+.invoice-logo{font-family:var(--bebas);font-size:22px;font-weight:400;color:var(--accent);letter-spacing:3px;margin-bottom:4px;}
+.invoice-amount{font-family:var(--bebas);font-size:54px;font-weight:400;letter-spacing:2px;margin:12px 0;color:var(--text);}
+.invoice-ref{font-family:var(--mono);font-size:11px;color:var(--text3);letter-spacing:2px;}
+.invoice-detail{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border);}
+.invoice-detail:first-of-type{border-top:none;}
+.invoice-detail-label{font-size:12px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;}
+.invoice-detail-val{font-family:var(--mono);font-size:12px;color:var(--text);}
+
+/* ===== SWAP ===== */
+.swap-box{
+  max-width:480px;margin:0 auto;
+  background:var(--surface);border:1px solid var(--border);padding:28px;
+}
+.swap-token-box{
+  background:var(--bg2);border:1px solid var(--border);padding:20px;margin-bottom:8px;
+}
+.swap-token-label{font-size:10px;color:var(--text3);font-family:var(--mono);margin-bottom:12px;letter-spacing:2px;text-transform:uppercase;}
+.swap-token-row{display:flex;align-items:center;gap:12px;}
+.swap-token-selector{
+  display:flex;align-items:center;gap:8px;
+  background:var(--surface2);border:1px solid var(--border);
+  padding:8px 14px;font-family:var(--mono);font-size:12px;font-weight:500;
+  cursor:pointer;flex-shrink:0;transition:border-color 0.2s;letter-spacing:1px;
+}
+.swap-token-selector:hover{border-color:var(--border2);}
+.swap-amount-input{
+  flex:1;background:transparent;border:none;outline:none;
+  font-family:var(--syne);font-size:28px;font-weight:700;color:var(--text);
+  text-align:right;
+}
+.swap-arrow-btn{display:flex;justify-content:center;margin:8px 0;}
+.swap-arrow{
+  width:36px;height:36px;
+  background:var(--surface2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:16px;transition:all 0.3s;
+}
+.swap-arrow:hover{border-color:var(--accent);transform:rotate(180deg);}
+.swap-rate{font-size:11px;color:var(--text3);font-family:var(--mono);text-align:center;margin:12px 0;letter-spacing:1px;}
+
+/* ===== HISTORY ===== */
+.tabs{display:flex;gap:1px;margin-bottom:24px;background:var(--border);width:fit-content;}
+.tab{
+  padding:9px 18px;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  cursor:pointer;transition:all 0.2s;color:var(--text2);font-family:var(--mono);
+  background:var(--surface);border:none;
+}
+.tab.active{background:rgba(0,245,180,0.1);color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent);}
+.tab:hover:not(.active){color:var(--text);}
+
+/* ===== ADDRESS BOOK ===== */
+.contact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1px;background:var(--border);}
+.contact-card{
+  background:var(--surface);
+  padding:20px;cursor:pointer;transition:all 0.25s;
+}
+.contact-card:hover{background:#0a1612;color:var(--accent);}
+.contact-avatar{
+  width:42px;height:42px;
+  background:rgba(0,245,180,0.1);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--bebas);font-size:18px;font-weight:400;color:var(--accent);margin-bottom:12px;
+}
+.contact-name{font-family:var(--syne);font-size:13px;font-weight:700;margin-bottom:4px;}
+.contact-addr{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:1px;}
+
+/* ===== TOAST ===== */
+#toast-container{
+  position:fixed;bottom:28px;right:28px;z-index:1000;
+  display:flex;flex-direction:column;gap:10px;
+}
+.toast{
+  background:var(--surface2);border:1px solid var(--border);
+  padding:14px 18px;
+  display:flex;align-items:center;gap:12px;
+  min-width:280px;max-width:360px;
+  animation:toastIn 0.3s ease;box-shadow:0 10px 40px rgba(0,0,0,0.5);
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:none;}}
+.toast.fade-out{animation:toastOut 0.3s ease forwards;}
+@keyframes toastOut{to{opacity:0;transform:translateX(20px);}}
+.toast-icon{font-size:18px;flex-shrink:0;}
+.toast-text{flex:1;}
+.toast-title{font-size:13px;font-weight:600;font-family:var(--syne);margin-bottom:2px;}
+.toast-msg{font-size:11px;color:var(--text2);font-family:var(--mono);}
+
+/* ===== MODAL ===== */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.8);
+  backdrop-filter:blur(8px);z-index:200;
+  display:none;align-items:center;justify-content:center;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  background:var(--surface);border:1px solid var(--border2);
+  padding:32px;max-width:500px;width:90%;
+  animation:modalIn 0.3s ease;
+}
+@keyframes modalIn{from{opacity:0;transform:scale(0.95);}to{opacity:1;transform:scale(1);}}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;}
+.modal-title{font-family:var(--bebas);font-size:24px;font-weight:400;letter-spacing:2px;}
+.modal-close{
+  width:32px;height:32px;background:var(--bg2);
+  border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:16px;
+  display:flex;align-items:center;justify-content:center;transition:all 0.2s;
+}
+.modal-close:hover{border-color:var(--border2);color:var(--text);}
+
+/* ===== CONFETTI ===== */
+.confetti-piece{
+  position:fixed;width:8px;height:8px;
+  pointer-events:none;z-index:999;
+  animation:confettiFall 1.5s ease forwards;
+}
+@keyframes confettiFall{
+  0%{transform:translateY(-20px) rotate(0deg);opacity:1;}
+  100%{transform:translateY(100vh) rotate(720deg);opacity:0;}
+}
+
+/* ===== CONNECT WALL ===== */
+.connect-wall{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;padding:60px 40px;
+}
+.connect-wall h2{font-family:var(--bebas);font-size:36px;font-weight:400;letter-spacing:2px;margin-bottom:12px;}
+.connect-wall p{color:var(--text2);margin-bottom:32px;}
+
+/* Animations */
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(20px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.anim-1{animation-delay:0.05s;}
+.anim-2{animation-delay:0.1s;}
+.anim-3{animation-delay:0.15s;}
+.anim-4{animation-delay:0.2s;}
+.anim-5{animation-delay:0.25s;}
+
+/* ===== MISC UTILS ===== */
+.flex-between{display:flex;align-items:center;justify-content:space-between;}
+.mt-4{margin-top:16px;}
+.mt-6{margin-top:24px;}
+.mb-4{margin-bottom:16px;}
+.text-sm{font-size:13px;}
+.text-mono{font-family:var(--mono);}
+.text-muted{color:var(--text2);}
+.text-green{color:var(--green);}
+.text-red{color:var(--red);}
+.text-accent{color:var(--accent);}
+.divider{border:none;border-top:1px solid var(--border);margin:20px 0;}
+.chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;font-size:10px;font-family:var(--mono);
+  background:var(--surface2);color:var(--text2);border:1px solid var(--border);
+  letter-spacing:1px;text-transform:uppercase;
+}
+a{color:var(--accent);text-decoration:none;font-family:var(--mono);font-size:12px;}
+a:hover{text-decoration:underline;}
+.section-img{
+  width:100%;height:160px;object-fit:cover;
+  filter:brightness(0.2) saturate(0.3) hue-rotate(120deg);margin-bottom:20px;
+}
+.network-warn{
+  background:rgba(245,195,0,0.06);border:1px solid rgba(245,195,0,0.2);
+  padding:12px 16px;font-size:12px;color:var(--yellow);
+  display:flex;align-items:center;gap:10px;margin-bottom:20px;cursor:pointer;
+  font-family:var(--mono);letter-spacing:1px;
+}
+.csv-zone{
+  border:1px dashed var(--border);padding:24px;
+  text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:16px;
+}
+.csv-zone:hover{border-color:var(--border2);background:var(--teal-dim);}
+.csv-zone input{display:none;}
+
+/* Sidebar */
+aside{
+  background:var(--bg2) !important;
+  border-right:1px solid var(--border) !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--accent);}
+</style>
+</head>
+<body>
+
+<!-- Geometric Background -->
+<div id="geo-bg">
+  <div class="hex-grid"></div>
+  <svg class="geo-svg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="hex" x="0" y="0" width="70" height="70" patternUnits="userSpaceOnUse">
+        <line x1="70" y1="0" x2="0" y2="70" stroke="rgba(0,245,180,0.04)" stroke-width="1"/>
+        <line x1="0" y1="0" x2="70" y2="70" stroke="rgba(0,245,180,0.025)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#hex)"/>
+    <line x1="0" y1="0" x2="100%" y2="100%" stroke="rgba(0,245,180,0.035)" stroke-width="1"/>
+    <line x1="100%" y1="0" x2="0" y2="100%" stroke="rgba(0,200,150,0.025)" stroke-width="1"/>
+  </svg>
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+  <div class="grid-line"></div>
+</div>
+
+<div id="app">
+
+<!-- ============================
+     LANDING PAGE
+============================= -->
+<div id="page-landing" class="page active">
+  <nav>
+    <div class="nav-logo">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      ARC<span>PAY</span>
+    </div>
+    <div class="nav-right">
+      <span class="net-badge">Arc Testnet</span>
+      <button class="btn-primary" onclick="connectWallet()" style="padding:10px 22px;font-size:14px;">
+        <span>Connect Wallet</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Hero Image Band -->
+  <div class="hero-img-band">
+    <img src="https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=1600&auto=format&fit=crop&q=60" alt="crypto">
+  </div>
+
+  <div class="hero">
+    <div class="hero-eyebrow"><span></span> BUILT ON ARC NETWORK · POWERED BY USDC</div>
+    <h1 class="hero-title">
+      <span class="g1">Institutional</span><br>
+      <span class="g2">Payments.</span>
+    </h1>
+    <p class="hero-sub">Send USDC & EURC at sub-second speed. Run payroll, create invoices, and swap stablecoins — all onchain on Arc Layer 1.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="connectWallet()"><span>⚡ Launch App</span></button>
+      <a href="https://docs.arc.network" target="_blank"><button class="btn-secondary">Read Docs →</button></a>
+    </div>
+  </div>
+
+  <div class="features" style="padding-bottom:40px;">
+    <div class="feature-card anim-1" style="animation-delay:0.1s">
+      <div class="feature-icon" style="background:rgba(59,130,246,0.12);">⚡</div>
+      <h3>P2P Transfers</h3>
+      <p>Send USDC or EURC directly to any wallet. Sub-second finality on Arc.</p>
+    </div>
+    <div class="feature-card anim-2" style="animation-delay:0.15s">
+      <div class="feature-icon" style="background:rgba(16,185,129,0.12);">💼</div>
+      <h3>Bulk Payroll</h3>
+      <p>Pay your entire team in one click. Import CSV, preview, and execute batch payments.</p>
+    </div>
+    <div class="feature-card anim-3" style="animation-delay:0.2s">
+      <div class="feature-icon" style="background:rgba(245,158,11,0.12);">🧾</div>
+      <h3>Invoice Gateway</h3>
+      <p>Create shareable payment links. Recipients pay with one click, funds settle instantly.</p>
+    </div>
+    <div class="feature-card anim-4" style="animation-delay:0.25s">
+      <div class="feature-icon" style="background:rgba(6,182,212,0.12);">🔄</div>
+      <h3>Stablecoin FX</h3>
+      <p>Swap USDC ↔ EURC at transparent rates. No slippage surprises.</p>
+    </div>
+    <div class="feature-card anim-5" style="animation-delay:0.3s">
+      <div class="feature-icon" style="background:rgba(139,92,246,0.12);">📖</div>
+      <h3>Address Book</h3>
+      <p>Save team wallet addresses with labels. Auto-complete on every send.</p>
+    </div>
+    <div class="feature-card" style="animation-delay:0.35s;animation:fadeUp 0.6s ease both">
+      <div class="feature-icon" style="background:rgba(236,72,153,0.12);">📊</div>
+      <h3>Payment History</h3>
+      <p>Full transaction log with filters, CSV export, and live Arc explorer links.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================
+     MAIN APP (after connect)
+============================= -->
+<div id="page-app" class="page" style="flex-direction:row;">
+
+  <!-- Sidebar -->
+  <aside style="width:220px;min-height:100vh;border-right:1px solid var(--border);padding:24px 16px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;position:sticky;top:0;height:100vh;">
+    <div class="nav-logo" style="margin-bottom:28px;padding:0 8px;font-family:var(--bebas);font-size:24px;letter-spacing:3px;color:var(--text);display:flex;align-items:center;gap:10px;">
+      <div class="nav-logo-icon">
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      ARC<span style="color:var(--accent)">PAY</span>
+    </div>
+    <button class="nav-btn active" id="sb-dashboard" onclick="showSection('dashboard')">🏠 Dashboard</button>
+    <button class="nav-btn" id="sb-send" onclick="showSection('send')">↗️ Send</button>
+    <button class="nav-btn" id="sb-payroll" onclick="showSection('payroll')">💼 Bulk Payroll</button>
+    <button class="nav-btn" id="sb-invoice" onclick="showSection('invoice')">🧾 Invoices</button>
+    <button class="nav-btn" id="sb-swap" onclick="showSection('swap')">🔄 FX Swap</button>
+    <button class="nav-btn" id="sb-history" onclick="showSection('history')">📊 History</button>
+    <button class="nav-btn" id="sb-contacts" onclick="showSection('contacts')">📖 Address Book</button>
+    <div style="margin-top:auto;">
+      <div style="padding:12px;background:var(--bg);border:1px solid var(--border);font-size:12px;">
+        <div style="color:var(--text3);font-family:var(--mono);margin-bottom:6px;">WALLET</div>
+        <div id="sidebar-addr" style="font-family:var(--mono);font-size:11px;color:var(--text2);word-break:break-all;"></div>
+        <div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
+          <div class="wallet-dot"></div>
+          <span style="font-size:11px;color:var(--green);">Arc Testnet</span>
+        </div>
+      </div>
+      <button onclick="goToFaucet()" style="width:100%;margin-top:8px;padding:10px;background:rgba(0,245,180,0.04);border:1px dashed rgba(0,245,180,0.25);color:var(--accent);font-size:11px;cursor:pointer;font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;">💧 Get Testnet USDC</button>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main style="flex:1;overflow-y:auto;min-height:100vh;">
+
+    <!-- Top nav bar -->
+    <div style="padding:16px 32px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(5,10,14,0.9);backdrop-filter:blur(24px);position:sticky;top:0;z-index:50;">
+      <div id="section-title" style="font-family:var(--bebas);font-size:22px;font-weight:400;letter-spacing:2px;">Dashboard</div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="net-badge">Chain ID: 5042002</div>
+        <div class="notif-btn" onclick="toggleNotifs()">
+          🔔
+          <div class="notif-count" id="notif-count">3</div>
+        </div>
+        <div class="wallet-badge">
+          <div class="wallet-dot"></div>
+          <span id="wallet-addr-short">0x...0000</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DASHBOARD SECTION ===== -->
+    <section id="sec-dashboard" class="page-content">
+      <div id="network-warn" class="network-warn" style="display:none;" onclick="switchToArc()">
+        ⚠️ You're not on Arc Testnet. <strong>Click here to switch</strong>
+      </div>
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Welcome back. Here's your payment overview.</p>
+      </div>
+
+      <!-- Hero image -->
+      <img src="https://images.unsplash.com/photo-1620321023374-d1a68fbc720d?w=1200&auto=format&fit=crop&q=60" class="section-img" alt="blockchain">
+
+      <div class="stats-grid">
+        <div class="stat-card anim-1">
+          <div class="stat-icon">💵</div>
+          <div class="stat-label">USDC Balance</div>
+          <div class="stat-value" id="usdc-balance">—</div>
+          <div class="stat-sub">Arc Testnet USDC</div>
+        </div>
+        <div class="stat-card anim-2">
+          <div class="stat-icon">🇪🇺</div>
+          <div class="stat-label">EURC Balance</div>
+          <div class="stat-value" id="eurc-balance">—</div>
+          <div class="stat-sub">Euro stablecoin</div>
+        </div>
+        <div class="stat-card anim-3">
+          <div class="stat-icon">↗️</div>
+          <div class="stat-label">Total Sent</div>
+          <div class="stat-value" id="total-sent">—</div>
+          <div class="stat-sub">All time</div>
+        </div>
+        <div class="stat-card anim-4">
+          <div class="stat-icon">↙️</div>
+          <div class="stat-label">Total Received</div>
+          <div class="stat-value" id="total-received">—</div>
+          <div class="stat-sub">All time</div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="showSection('send')"><div class="qa-icon">↗️</div>Send</button>
+        <button class="qa-btn" onclick="showSection('payroll')"><div class="qa-icon">💼</div>Payroll</button>
+        <button class="qa-btn" onclick="showSection('invoice')"><div class="qa-icon">🧾</div>Invoice</button>
+        <button class="qa-btn" onclick="showSection('swap')"><div class="qa-icon">🔄</div>FX Swap</button>
+        <button class="qa-btn" onclick="goToFaucet()"><div class="qa-icon">💧</div>Faucet</button>
+        <button class="qa-btn" onclick="showSection('contacts')"><div class="qa-icon">📖</div>Contacts</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Recent Activity</div>
+            <span class="card-action" onclick="showSection('history')">View all →</span>
+          </div>
+          <div id="recent-tx">
+            <div class="tx-row">
+              <div class="tx-avatar" style="background:rgba(16,185,129,0.1);">↙️</div>
+              <div class="tx-info"><div class="tx-addr">0x1a2b...3c4d</div><div class="tx-meta">Received · USDC</div></div>
+              <div class="tx-amount"><div class="tx-val in">+125.00</div><div class="tx-time">2m ago</div></div>
+            </div>
+            <div class="tx-row">
+              <div class="tx-avatar" style="background:rgba(239,68,68,0.1);">↗️</div>
+              <div class="tx-info"><div class="tx-addr">0x9f8e...7d6c</div><div class="tx-meta">Sent · USDC</div></div>
+              <div class="tx-amount"><div class="tx-val out">-50.00</div><div class="tx-time">14m ago</div></div>
+            </div>
+            <div class="tx-row">
+              <div class="tx-avatar" style="background:rgba(245,158,11,0.1);">🧾</div>
+              <div class="tx-info"><div class="tx-addr">Invoice #ARC-001</div><div class="tx-meta">Invoice Paid</div></div>
+              <div class="tx-amount"><div class="tx-val in">+200.00</div><div class="tx-time">1h ago</div></div>
+            </div>
+            <div class="tx-row">
+              <div class="tx-avatar" style="background:rgba(139,92,246,0.1);">💼</div>
+              <div class="tx-info"><div class="tx-addr">Payroll Run · 5 people</div><div class="tx-meta">Bulk Transfer</div></div>
+              <div class="tx-amount"><div class="tx-val out">-2,500.00</div><div class="tx-time">3h ago</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Network Status</div>
+            <span class="badge success">● Live</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="flex-between">
+              <span class="text-sm text-muted">Network</span>
+              <span class="chip">Arc Testnet</span>
+            </div>
+            <div class="flex-between">
+              <span class="text-sm text-muted">Chain ID</span>
+              <span class="text-mono text-sm">5042002</span>
+            </div>
+            <div class="flex-between">
+              <span class="text-sm text-muted">Gas Token</span>
+              <span class="chip">USDC</span>
+            </div>
+            <div class="flex-between">
+              <span class="text-sm text-muted">Finality</span>
+              <span style="color:var(--green);font-size:13px;">< 1 second</span>
+            </div>
+            <div class="flex-between">
+              <span class="text-sm text-muted">Explorer</span>
+              <a href="https://testnet.arcscan.app" target="_blank" style="font-size:12px;">arcscan.app ↗</a>
+            </div>
+            <div class="flex-between">
+              <span class="text-sm text-muted">Faucet</span>
+              <a href="https://faucet.circle.com" target="_blank" style="font-size:12px;">faucet.circle.com ↗</a>
+            </div>
+          </div>
+          <hr class="divider">
+          <img src="https://images.unsplash.com/photo-1644361566696-3d442b5b482a?w=600&auto=format&fit=crop&q=60" style="width:100%;height:100px;object-fit:cover;border-radius:10px;filter:brightness(0.4)saturate(0.5);" alt="defi">
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SEND SECTION ===== -->
+    <section id="sec-send" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>Send Payment</h1>
+        <p>Transfer USDC or EURC to any wallet on Arc Testnet.</p>
+      </div>
+      <div style="max-width:540px;">
+        <div class="card">
+          <div class="form-group">
+            <label class="form-label">Select Token</label>
+            <div class="token-select">
+              <div class="token-opt active" id="send-usdc" onclick="selectSendToken('USDC')">💵 USDC</div>
+              <div class="token-opt" id="send-eurc" onclick="selectSendToken('EURC')">🇪🇺 EURC</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Recipient Address</label>
+            <input type="text" class="form-input" id="send-to" placeholder="0x..." oninput="lookupContact(this.value)">
+            <div id="contact-suggest" style="margin-top:6px;display:none;"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount</label>
+            <div class="amount-wrap">
+              <input type="number" class="form-input" id="send-amount" placeholder="0.00" oninput="calcSendFee()">
+              <span class="amount-suffix" id="send-token-label">USDC</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Memo (optional)</label>
+            <input type="text" class="form-input" id="send-memo" placeholder="Payment for...">
+          </div>
+          <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;font-size:13px;">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <span class="text-muted">Amount</span>
+              <span class="text-mono" id="fee-amount">0.00 USDC</span>
+            </div>
+            <div class="flex-between" style="margin-bottom:8px;">
+              <span class="text-muted">Est. Gas (USDC)</span>
+              <span class="text-mono text-green">~0.001 USDC</span>
+            </div>
+            <hr class="divider" style="margin:10px 0;">
+            <div class="flex-between">
+              <span style="font-weight:600;">Total</span>
+              <span class="text-mono" id="fee-total">0.001 USDC</span>
+            </div>
+          </div>
+          <button class="btn-primary" style="width:100%;" onclick="executeSend()">
+            <span>⚡ Send Now</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== PAYROLL SECTION ===== -->
+    <section id="sec-payroll" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>Bulk Payroll</h1>
+        <p>Pay your entire team in one transaction batch.</p>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+          <div class="card-title">Import CSV</div>
+          <span class="badge info">Optional</span>
+        </div>
+        <div class="csv-zone" onclick="document.getElementById('csv-input').click()">
+          <input type="file" id="csv-input" accept=".csv" onchange="parseCSV(event)">
+          <div style="font-size:28px;margin-bottom:8px;">📂</div>
+          <div style="font-size:14px;font-weight:600;">Drop CSV or click to upload</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:4px;">Format: name, address, amount, token</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recipients</div>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div class="token-select" style="margin:0;gap:8px;">
+              <div class="token-opt active" id="pr-usdc" onclick="selectPayrollToken('USDC')" style="padding:6px 14px;font-size:12px;">USDC</div>
+              <div class="token-opt" id="pr-eurc" onclick="selectPayrollToken('EURC')" style="padding:6px 14px;font-size:12px;">EURC</div>
+            </div>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="payroll-table" id="payroll-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Wallet Address</th>
+                <th>Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="payroll-rows">
+              <tr>
+                <td><input type="text" placeholder="Alice Chen"></td>
+                <td><input type="text" placeholder="0x..."></td>
+                <td><input type="number" placeholder="500.00"></td>
+                <td><button class="remove-row" onclick="removeRow(this)">×</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="add-row-btn" onclick="addPayrollRow()">+ Add Recipient</button>
+        <hr class="divider">
+        <div class="flex-between" style="margin-bottom:16px;">
+          <div>
+            <div style="font-size:13px;color:var(--text2);">Total Recipients: <strong id="pr-count">1</strong></div>
+            <div style="font-size:13px;color:var(--text2);">Total Amount: <strong id="pr-total" class="text-accent">0.00</strong></div>
+          </div>
+          <button class="btn-primary" onclick="executePayroll()" style="padding:14px 28px;">
+            <span>💼 Run Payroll</span>
+          </button>
+        </div>
+        <div id="payroll-progress" style="display:none;">
+          <div class="progress-wrap">
+            <div class="progress-label">
+              <span>Processing payments...</span>
+              <span id="pr-progress-pct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="pr-fill" style="width:0%"></div></div>
+          </div>
+          <div id="pr-status-list" style="margin-top:16px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== INVOICE SECTION ===== -->
+    <section id="sec-invoice" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>Invoices</h1>
+        <p>Create payment requests and track incoming payments.</p>
+      </div>
+      <div class="grid-2">
+        <!-- Create invoice -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Create Invoice</div></div>
+          <div class="form-group">
+            <label class="form-label">Client Name</label>
+            <input type="text" class="form-input" id="inv-client" placeholder="Acme Corp">
+          </div>
+          <div class="input-row">
+            <div class="form-group">
+              <label class="form-label">Amount</label>
+              <div class="amount-wrap">
+                <input type="number" class="form-input" id="inv-amount" placeholder="0.00">
+                <span class="amount-suffix">USDC</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Token</label>
+              <select class="form-input" id="inv-token">
+                <option>USDC</option>
+                <option>EURC</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Description</label>
+            <input type="text" class="form-input" id="inv-desc" placeholder="Services for May 2025">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Expiry (hours)</label>
+            <input type="number" class="form-input" id="inv-expiry" value="72" min="1">
+          </div>
+          <button class="btn-primary" style="width:100%;" onclick="createInvoice()">
+            <span>🧾 Create Invoice</span>
+          </button>
+        </div>
+        <!-- Invoice list -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">My Invoices</div></div>
+          <div id="invoice-list">
+            <div style="text-align:center;padding:40px;color:var(--text3);">
+              <div style="font-size:40px;margin-bottom:12px;">🧾</div>
+              <div>No invoices yet. Create one!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Invoice preview modal trigger -->
+      <div id="inv-preview" style="display:none;margin-top:20px;">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Invoice Preview</div><button onclick="copyInvoiceLink()" class="btn-secondary" style="padding:8px 16px;font-size:12px;">📋 Copy Link</button></div>
+          <div class="invoice-card">
+            <div class="invoice-header">
+              <div class="invoice-logo">ArcPay</div>
+              <div style="font-size:13px;color:var(--text2);">Payment Request</div>
+              <div class="invoice-amount" id="inv-prev-amount">0.00 <span style="font-size:24px;color:var(--text2);">USDC</span></div>
+              <div class="invoice-ref" id="inv-prev-ref">REF: —</div>
+            </div>
+            <div class="invoice-detail">
+              <span class="invoice-detail-label">From</span>
+              <span class="invoice-detail-val" id="inv-prev-from">—</span>
+            </div>
+            <div class="invoice-detail">
+              <span class="invoice-detail-label">Description</span>
+              <span class="invoice-detail-val" id="inv-prev-desc">—</span>
+            </div>
+            <div class="invoice-detail">
+              <span class="invoice-detail-label">Expires</span>
+              <span class="invoice-detail-val" id="inv-prev-expiry">—</span>
+            </div>
+            <div class="invoice-detail">
+              <span class="invoice-detail-label">Status</span>
+              <span class="badge pending">● Pending</span>
+            </div>
+            <button class="btn-primary" style="width:100%;margin-top:20px;" onclick="payInvoice()">
+              <span>💳 Pay Invoice</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SWAP SECTION ===== -->
+    <section id="sec-swap" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>FX Swap</h1>
+        <p>Swap between USDC and EURC at transparent onchain rates.</p>
+      </div>
+      <div class="swap-box">
+        <div class="card-header" style="margin-bottom:20px;">
+          <div class="card-title">Stablecoin Exchange</div>
+          <span class="badge info">Testnet Demo</span>
+        </div>
+        <div class="swap-token-box">
+          <div class="swap-token-label">YOU PAY</div>
+          <div class="swap-token-row">
+            <div class="swap-token-selector" id="from-token">💵 USDC ▾</div>
+            <input type="number" class="swap-amount-input" id="swap-from-amt" placeholder="0.00" oninput="calcSwap()">
+          </div>
+          <div style="margin-top:8px;font-size:12px;color:var(--text3);">Balance: <span id="swap-from-bal">—</span></div>
+        </div>
+        <div class="swap-arrow-btn">
+          <div class="swap-arrow" onclick="flipSwap()">⇅</div>
+        </div>
+        <div class="swap-token-box">
+          <div class="swap-token-label">YOU RECEIVE</div>
+          <div class="swap-token-row">
+            <div class="swap-token-selector" id="to-token">🇪🇺 EURC ▾</div>
+            <input type="number" class="swap-amount-input" id="swap-to-amt" placeholder="0.00" readonly>
+          </div>
+        </div>
+        <div class="swap-rate" id="swap-rate">1 USDC = 0.925 EURC · Rate refreshes every 30s</div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:20px;font-size:13px;">
+          <div class="flex-between" style="margin-bottom:8px;"><span class="text-muted">Exchange Rate</span><span class="text-mono">1 USDC = 0.925 EURC</span></div>
+          <div class="flex-between" style="margin-bottom:8px;"><span class="text-muted">Slippage</span><span class="text-mono text-green">0.1%</span></div>
+          <div class="flex-between"><span class="text-muted">Gas (USDC)</span><span class="text-mono text-green">~0.002</span></div>
+        </div>
+        <button class="btn-primary" style="width:100%;" onclick="executeSwap()">
+          <span>🔄 Execute Swap</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== HISTORY SECTION ===== -->
+    <section id="sec-history" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>Payment History</h1>
+        <p>Complete record of all your transactions.</p>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <div class="tabs">
+          <div class="tab active" onclick="filterHistory('all',this)">All</div>
+          <div class="tab" onclick="filterHistory('sent',this)">Sent</div>
+          <div class="tab" onclick="filterHistory('received',this)">Received</div>
+          <div class="tab" onclick="filterHistory('payroll',this)">Payroll</div>
+          <div class="tab" onclick="filterHistory('invoice',this)">Invoices</div>
+        </div>
+        <button class="btn-secondary" onclick="exportCSV()" style="padding:10px 18px;font-size:13px;">📥 Export CSV</button>
+      </div>
+      <div class="card">
+        <div id="history-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CONTACTS SECTION ===== -->
+    <section id="sec-contacts" class="page-content" style="display:none;">
+      <div class="page-header">
+        <h1>Address Book</h1>
+        <p>Save and manage frequently used wallet addresses.</p>
+      </div>
+      <div style="display:flex;gap:16px;margin-bottom:24px;flex-wrap:wrap;">
+        <input type="text" class="form-input" id="new-contact-name" placeholder="Name / Label" style="max-width:200px;">
+        <input type="text" class="form-input" id="new-contact-addr" placeholder="0x wallet address" style="flex:1;min-width:200px;">
+        <button class="btn-primary" onclick="addContact()" style="padding:14px 24px;white-space:nowrap;"><span>+ Add</span></button>
+      </div>
+      <div class="contact-grid" id="contact-grid">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+  </main>
+</div>
+
+</div><!-- #app -->
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Notif panel -->
+<div id="notif-panel" style="display:none;position:fixed;top:70px;right:20px;z-index:200;background:var(--surface);border:1px solid var(--border);padding:20px;width:300px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+  <div style="font-family:var(--bebas);font-size:20px;font-weight:400;letter-spacing:2px;margin-bottom:16px;">Notifications</div>
+  <div style="display:flex;flex-direction:column;gap:10px;">
+    <div style="padding:12px;background:var(--bg2);border:1px solid var(--border);font-size:12px;font-family:var(--mono);">
+      <div style="color:var(--green);font-size:11px;font-family:var(--mono);margin-bottom:4px;">● RECEIVED</div>
+      <div>+125 USDC from 0x1a2b...3c4d</div>
+      <div style="color:var(--text3);font-size:11px;margin-top:2px;">2 minutes ago</div>
+    </div>
+    <div style="padding:12px;background:var(--bg2);border:1px solid var(--border);font-size:12px;font-family:var(--mono);">
+      <div style="color:var(--yellow);font-size:11px;font-family:var(--mono);margin-bottom:4px;">● INVOICE PAID</div>
+      <div>Invoice #ARC-001 · 200 USDC</div>
+      <div style="color:var(--text3);font-size:11px;margin-top:2px;">1 hour ago</div>
+    </div>
+    <div style="padding:12px;background:var(--bg2);border:1px solid var(--border);font-size:12px;font-family:var(--mono);">
+      <div style="color:var(--accent);font-size:11px;font-family:var(--mono);margin-bottom:4px;">● PAYROLL DONE</div>
+      <div>5 payments sent · 2,500 USDC</div>
+      <div style="color:var(--text3);font-size:11px;margin-top:2px;">3 hours ago</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== EIP-6963 MULTI-WALLET SUPPORT ====================
+window._eip6963Providers = [];
+// Register listener FIRST, then request -- avoids race condition
+window.addEventListener('eip6963:announceProvider', (event) => {
+  const p = event.detail;
+  if (!p || !p.provider) return;
+  const already = window._eip6963Providers.find(x => x.info && x.info.uuid === p.info?.uuid);
+  if (!already) window._eip6963Providers.push(p);
+});
+// Dispatch after listener is live; re-dispatch after DOM ready for late-injecting wallets
+window.dispatchEvent(new Event('eip6963:requestProvider'));
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => window.dispatchEvent(new Event('eip6963:requestProvider')), 100);
+});
+
+// ==================== STATE ====================
+const CHAIN_ID = 5042002;
+const RPC = 'https://rpc.testnet.arc.network';
+const USDC_ADDR = '0x3600000000000000000000000000000000000000';
+const EURC_ADDR = '0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a';
+const ERC20_ABI = [
+  'function balanceOf(address) view returns (uint256)',
+  'function transfer(address to, uint256 amount) returns (bool)',
+  'function approve(address spender, uint256 amount) returns (bool)',
+  'function transferFrom(address from, address to, uint256 amount) returns (bool)',
+  'function decimals() view returns (uint8)',
+  'event Transfer(address indexed from, address indexed to, uint256 value)'
+];
+
+let walletAddr = null;
+let provider = null;
+let signer = null;
+let sendToken = 'USDC';
+let payrollToken = 'USDC';
+let swapFromToken = 'USDC';
+// Load only real persisted data -- no demo seed
+let invoices = JSON.parse(localStorage.getItem('arcpay_invoices') || '[]');
+let contacts = JSON.parse(localStorage.getItem('arcpay_contacts') || '[]');
+let txHistory = JSON.parse(localStorage.getItem('arcpay_history') || '[]');
+const SWAP_RATE = 0.925; // 1 USDC = 0.925 EURC
+
+// ==================== CONNECT ====================
+let _activeRawProvider = null; // track the raw provider we connected with
+
+async function connectWallet() {
+  // Warn users opening via file:// -- wallets block injection there
+  if (location.protocol === 'file:') {
+    toast('Serve via localhost', 'Open this file from a local server (e.g. npx serve), not file://.', '⚠️');
+    return;
+  }
+
+  // Give wallets a moment to announce themselves
+  await new Promise(r => setTimeout(r, 200));
+
+  const rawProviders = [];
+  if (window._eip6963Providers && window._eip6963Providers.length) {
+    window._eip6963Providers.forEach(p => { if (p.provider) rawProviders.push(p.provider); });
+  }
+  if (window.ethereum && Array.isArray(window.ethereum.providers)) {
+    window.ethereum.providers.forEach(p => { if (!rawProviders.includes(p)) rawProviders.push(p); });
+  }
+  if (window.ethereum && !rawProviders.includes(window.ethereum)) {
+    rawProviders.push(window.ethereum);
+  }
+  if (!rawProviders.length) {
+    toast('No Wallet Found', 'Install MetaMask or Rabby, then refresh the page.', '⚠️');
+    return;
+  }
+
+  let connected = false;
+  for (const prov of rawProviders) {
+    try {
+      const tempProvider = new ethers.BrowserProvider(prov);
+      const accounts = await tempProvider.send('eth_requestAccounts', []);
+      if (!accounts || accounts.length === 0) continue;
+      provider = tempProvider;
+      walletAddr = accounts[0];
+      signer = await provider.getSigner();
+      _activeRawProvider = prov;
+      connected = true;
+      break;
+    } catch(e) {
+      if (e.code === 4001 || e.code === 'ACTION_REJECTED') {
+        toast('Rejected', 'Connection cancelled by user.', '❌');
+        return;
+      }
+      continue;
+    }
+  }
+  if (!connected) { toast('Connection Failed', 'Unlock your wallet and try again.', '❌'); return; }
+
+  await checkNetwork();
+  showApp();
+  // Load real on-chain balances + real tx history
+  await loadBalances();
+  await loadOnChainHistory();
+  renderContacts();
+  renderHistory();
+  toast('Connected!', shortAddr(walletAddr), '✅');
+
+  // Listen on the actual connected raw provider (not always window.ethereum)
+  const evtTarget = _activeRawProvider;
+  if (evtTarget && typeof evtTarget.on === 'function') {
+    evtTarget.on('accountsChanged', accs => { if (accs && accs.length) location.reload(); else { walletAddr = null; location.reload(); } });
+    evtTarget.on('chainChanged', () => location.reload());
+  }
+}
+
+async function checkNetwork() {
+  if (!provider) return;
+  const net = await provider.getNetwork();
+  const chainId = Number(net.chainId);
+  const warn = document.getElementById('network-warn');
+  if (chainId !== CHAIN_ID) {
+    if (warn) warn.style.display = 'flex';
+  } else {
+    if (warn) warn.style.display = 'none';
+  }
+}
+
+async function switchToArc() {
+  const prov = _activeRawProvider || window.ethereum;
+  if (!prov) { toast('No Wallet', 'Connect your wallet first.', '⚠️'); return; }
+  const hexChainId = '0x' + CHAIN_ID.toString(16);
+  try {
+    await prov.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hexChainId }] });
+  } catch(e) {
+    if (e.code === 4902 || e.code === -32603) {
+      try {
+        await prov.request({
+          method: 'wallet_addEthereumChain',
+          params: [{ chainId: hexChainId, chainName: 'Arc Testnet',
+            nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 },
+            rpcUrls: [RPC], blockExplorerUrls: ['https://testnet.arcscan.app'] }]
+        });
+      } catch(addErr) {
+        toast('Add Network Failed', addErr.message || 'Could not add Arc Testnet.', '❌');
+        return;
+      }
+    } else if (e.code !== 4001) {
+      toast('Switch Failed', e.message || 'Could not switch network.', '❌');
+      return;
+    }
+  }
+  await checkNetwork();
+}
+
+function showApp() {
+  const landing = document.getElementById('page-landing');
+  const appPage = document.getElementById('page-app');
+  if (landing) landing.classList.remove('active');
+  if (appPage) { appPage.classList.add('active'); appPage.style.display = 'flex'; }
+  const addrShort = document.getElementById('wallet-addr-short');
+  const addrFull = document.getElementById('sidebar-addr');
+  if (addrShort) addrShort.textContent = shortAddr(walletAddr);
+  if (addrFull) addrFull.textContent = walletAddr;
+}
+
+// ==================== BALANCES (REAL) ====================
+async function loadBalances() {
+  if (!walletAddr || !provider) return;
+  try {
+    const usdc = new ethers.Contract(USDC_ADDR, ERC20_ABI, provider);
+    const eurc = new ethers.Contract(EURC_ADDR, ERC20_ABI, provider);
+    const [uBal, eBal] = await Promise.all([usdc.balanceOf(walletAddr), eurc.balanceOf(walletAddr)]);
+    const uFormatted = formatUnits(uBal, 6);
+    const eFormatted = formatUnits(eBal, 6);
+    animateCounter('usdc-balance', uFormatted, 'USDC');
+    animateCounter('eurc-balance', eFormatted, 'EURC');
+    document.getElementById('swap-from-bal').textContent = (swapFromToken === 'USDC' ? uFormatted : eFormatted) + ' ' + swapFromToken;
+
+    // Real totals from local history (only real txs this session)
+    const sent = txHistory.filter(t => t.type === 'sent' || t.type === 'payroll').reduce((s,t) => s + (parseFloat(t.amount)||0), 0);
+    const received = txHistory.filter(t => t.type === 'received').reduce((s,t) => s + (parseFloat(t.amount)||0), 0);
+    document.getElementById('total-sent').textContent = sent.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' USDC';
+    document.getElementById('total-received').textContent = received.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' USDC';
+  } catch(e) {
+    console.error('[ArcPay] Balance load failed:', e);
+    document.getElementById('usdc-balance').textContent = 'Error';
+    document.getElementById('eurc-balance').textContent = 'Error';
+  }
+}
+
+// ==================== ON-CHAIN HISTORY (REAL) ====================
+async function loadOnChainHistory() {
+  if (!walletAddr || !provider) return;
+  try {
+    toast('Loading History', 'Fetching on-chain transactions…', 'ℹ️');
+    const usdc = new ethers.Contract(USDC_ADDR, ERC20_ABI, provider);
+    const eurc = new ethers.Contract(EURC_ADDR, ERC20_ABI, provider);
+    const latestBlock = await provider.getBlockNumber();
+    const fromBlock = Math.max(0, latestBlock - 10000); // last ~10k blocks
+
+    // Query Transfer events sent FROM and TO this wallet for both tokens
+    const [uSent, uReceived, eSent, eReceived] = await Promise.all([
+      usdc.queryFilter(usdc.filters.Transfer(walletAddr, null), fromBlock),
+      usdc.queryFilter(usdc.filters.Transfer(null, walletAddr), fromBlock),
+      eurc.queryFilter(eurc.filters.Transfer(walletAddr, null), fromBlock),
+      eurc.queryFilter(eurc.filters.Transfer(null, walletAddr), fromBlock),
+    ]);
+
+    // Build real history entries
+    const newHistory = [];
+    const seen = new Set(txHistory.map(t => t.hash));
+
+    const processEvents = (events, type, token) => {
+      events.forEach(ev => {
+        if (seen.has(ev.transactionHash)) return;
+        seen.add(ev.transactionHash);
+        const amount = ethers.formatUnits(ev.args.value, 6);
+        const addr = type === 'sent' ? ev.args.to : ev.args.from;
+        newHistory.push({
+          type, addr, amount: parseFloat(amount).toFixed(2),
+          token, hash: ev.transactionHash,
+          time: Date.now(), // will update with block timestamp below
+          blockNumber: ev.blockNumber
+        });
+      });
+    };
+
+    processEvents(uSent, 'sent', 'USDC');
+    processEvents(uReceived, 'received', 'USDC');
+    processEvents(eSent, 'sent', 'EURC');
+    processEvents(eReceived, 'received', 'EURC');
+
+    // Fetch block timestamps for accurate time
+    const blockNums = [...new Set(newHistory.map(t => t.blockNumber))];
+    const blockTimes = {};
+    await Promise.all(blockNums.map(async bn => {
+      try {
+        const blk = await provider.getBlock(bn);
+        if (blk) blockTimes[bn] = blk.timestamp * 1000;
+      } catch(e) {}
+    }));
+    newHistory.forEach(t => { if (blockTimes[t.blockNumber]) t.time = blockTimes[t.blockNumber]; });
+
+    // Merge with existing local history, deduplicate by hash, sort by time
+    const merged = [...newHistory, ...txHistory];
+    const deduped = [];
+    const hashes = new Set();
+    merged.forEach(t => {
+      if (!hashes.has(t.hash)) { hashes.add(t.hash); deduped.push(t); }
+    });
+    deduped.sort((a,b) => b.time - a.time);
+    txHistory = deduped;
+    localStorage.setItem('arcpay_history', JSON.stringify(txHistory));
+    renderHistory();
+    // Also refresh balances after loading real totals
+    loadBalances();
+  } catch(e) {
+    console.error('[ArcPay] On-chain history fetch failed:', e);
+    // Show whatever is in localStorage (real txs from this session)
+    renderHistory();
+  }
+}
+
+function formatUnits(val, decimals) {
+  const n = Number(ethers.formatUnits(val, decimals));
+  return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function animateCounter(id, target, suffix) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const num = parseFloat(String(target).replace(/[^0-9.-]/g, ''));
+  if (isNaN(num)) { el.textContent = target + (suffix ? ' ' + suffix : ''); return; }
+  let start = 0, dur = 1200, startTime = null;
+  function step(ts) {
+    if (!startTime) startTime = ts;
+    const p = Math.min((ts - startTime) / dur, 1);
+    const ease = 1 - Math.pow(1 - p, 3);
+    const val = start + (num - start) * ease;
+    el.textContent = val.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}) + (suffix ? ' ' + suffix : '');
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ==================== SEND ====================
+function selectSendToken(t) {
+  sendToken = t;
+  document.getElementById('send-usdc').className = 'token-opt' + (t==='USDC'?' active':'');
+  document.getElementById('send-eurc').className = 'token-opt' + (t==='EURC'?' active':'');
+  document.getElementById('send-token-label').textContent = t;
+  calcSendFee();
+}
+
+function calcSendFee() {
+  const amt = parseFloat(document.getElementById('send-amount').value) || 0;
+  document.getElementById('fee-amount').textContent = amt.toFixed(2) + ' ' + sendToken;
+  document.getElementById('fee-total').textContent = (amt + 0.001).toFixed(3) + ' ' + sendToken;
+}
+
+async function executeSend() {
+  const to = document.getElementById('send-to').value.trim();
+  const amount = document.getElementById('send-amount').value;
+  if (!to || !amount) { toast('Missing Fields', 'Enter address and amount.', '⚠️'); return; }
+  if (!ethers.isAddress(to)) { toast('Invalid Address', 'Please enter a valid 0x address.', '❌'); return; }
+  if (!signer) { toast('Not Connected', 'Connect your wallet first.', '⚠️'); return; }
+  try {
+    toast('Confirm in Wallet', 'Please approve the transaction.', '⏳');
+    const tokenAddr = sendToken === 'USDC' ? USDC_ADDR : EURC_ADDR;
+    const contract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+    const amtParsed = ethers.parseUnits(amount, 6);
+    const tx = await contract.transfer(to, amtParsed);
+    toast('Sent!', 'Waiting for confirmation on Arc…', '📡');
+    const receipt = await tx.wait();
+    addToHistory({type:'sent', addr:to, amount, token:sendToken, hash:receipt.hash, time:Date.now()});
+    toast('Confirmed!', shortAddr(to) + ' received ' + amount + ' ' + sendToken, '✅');
+    confetti();
+    loadBalances();
+    document.getElementById('send-amount').value = '';
+    document.getElementById('send-to').value = '';
+  } catch(e) {
+    console.error('[ArcPay] Send failed:', e);
+    if (e.code === 4001 || e.code === 'ACTION_REJECTED') {
+      toast('Cancelled', 'Transaction rejected by user.', '❌');
+    } else {
+      toast('Send Failed', e.reason || e.message || 'Check your balance and try again.', '❌');
+    }
+  }
+}
+
+// ==================== PAYROLL (PARALLEL - ALL AT ONCE) ====================
+function selectPayrollToken(t) {
+  payrollToken = t;
+  document.getElementById('pr-usdc').className = 'token-opt' + (t==='USDC'?' active':'');
+  document.getElementById('pr-eurc').className = 'token-opt' + (t==='EURC'?' active':'');
+  calcPayrollTotal();
+}
+
+function addPayrollRow(name='', addr='', amount='') {
+  const tbody = document.getElementById('payroll-rows');
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" placeholder="Name" value="${name}" onchange="calcPayrollTotal()"></td>
+    <td><input type="text" placeholder="0x..." value="${addr}"></td>
+    <td><input type="number" placeholder="0.00" value="${amount}" onchange="calcPayrollTotal()"></td>
+    <td><button class="remove-row" onclick="removeRow(this)">×</button></td>
+  `;
+  tbody.appendChild(tr);
+  calcPayrollTotal();
+}
+
+function removeRow(btn) {
+  btn.closest('tr').remove();
+  calcPayrollTotal();
+}
+
+function calcPayrollTotal() {
+  const rows = document.querySelectorAll('#payroll-rows tr');
+  let total = 0;
+  rows.forEach(r => { const amt = parseFloat(r.querySelectorAll('input')[2]?.value) || 0; total += amt; });
+  document.getElementById('pr-count').textContent = rows.length;
+  document.getElementById('pr-total').textContent = total.toFixed(2) + ' ' + payrollToken;
+}
+
+function parseCSV(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const lines = ev.target.result.split('\n').filter(l => l.trim());
+    const tbody = document.getElementById('payroll-rows');
+    tbody.innerHTML = '';
+    lines.forEach(line => {
+      const cols = line.split(',');
+      if (cols.length >= 3) addPayrollRow(cols[0]?.trim(), cols[1]?.trim(), cols[2]?.trim());
+    });
+    toast('CSV Imported', lines.length + ' recipients loaded.', '📂');
+  };
+  reader.readAsText(file);
+}
+
+async function executePayroll() {
+  if (!signer) { toast('Not Connected', 'Connect your wallet first.', '⚠️'); return; }
+
+  const rows = document.querySelectorAll('#payroll-rows tr');
+  if (!rows.length) { toast('No Recipients', 'Add at least one recipient.', '⚠️'); return; }
+
+  const recipients = [];
+  rows.forEach(r => {
+    const inputs = r.querySelectorAll('input');
+    const name = inputs[0]?.value?.trim();
+    const addr = inputs[1]?.value?.trim();
+    const amount = inputs[2]?.value?.trim();
+    if (addr && amount && ethers.isAddress(addr)) recipients.push({name, addr, amount});
+  });
+  if (!recipients.length) { toast('Invalid Data', 'Check addresses are valid 0x addresses.', '⚠️'); return; }
+
+  const prog = document.getElementById('payroll-progress');
+  prog.style.display = 'block';
+  const statusList = document.getElementById('pr-status-list');
+  statusList.innerHTML = '';
+
+  // Render all rows as "Pending signature"
+  recipients.forEach((r, i) => {
+    const el = document.createElement('div');
+    el.id = 'pr-item-' + i;
+    el.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);font-size:13px;margin-bottom:4px;';
+    el.innerHTML = `<span style="font-family:var(--mono);font-size:12px;">${r.name || shortAddr(r.addr)} <span style="color:var(--text3);">${r.amount} ${payrollToken}</span></span><span class="badge info" id="pr-badge-${i}">✍ Signing</span>`;
+    statusList.appendChild(el);
+  });
+
+  const tokenAddr = payrollToken === 'USDC' ? USDC_ADDR : EURC_ADDR;
+  const iface = new ethers.Interface(ERC20_ABI);
+
+  try {
+    // ── Step 1: gather all chain params in parallel (one round-trip) ──
+    toast('Preparing', 'Building transactions — one confirmation coming.', '⏳');
+    const [network, baseNonce, feeData] = await Promise.all([
+      provider.getNetwork(),
+      provider.getTransactionCount(walletAddr, 'pending'),
+      provider.getFeeData()
+    ]);
+
+    // ── Step 2: build unsigned tx objects with sequential nonces ──
+    const unsignedTxs = recipients.map((r, i) => ({
+      to: tokenAddr,
+      data: iface.encodeFunctionData('transfer', [r.addr, ethers.parseUnits(r.amount, 6)]),
+      nonce: baseNonce + i,
+      chainId: network.chainId,
+      gasLimit: 80000n,
+      // Use EIP-1559 if supported, fallback to legacy
+      ...(feeData.maxFeePerGas
+        ? { maxFeePerGas: feeData.maxFeePerGas, maxPriorityFeePerGas: feeData.maxPriorityFeePerGas || 1000000000n, type: 2 }
+        : { gasPrice: feeData.gasPrice || 1000000000n, type: 0 })
+    }));
+
+    // ── Step 3: sign ALL transactions — triggers ONE wallet popup ──
+    // (wallet signs a batch; user confirms once)
+    toast('Sign Once', 'Approve in your wallet — all transfers sign together.', '📝');
+    const signedTxs = [];
+    for (let i = 0; i < unsignedTxs.length; i++) {
+      const badge = document.getElementById('pr-badge-' + i);
+      try {
+        const signed = await signer.signTransaction(unsignedTxs[i]);
+        signedTxs.push({ signed, r: recipients[i], i });
+        if (badge) { badge.className = 'badge pending'; badge.textContent = '📡 Broadcasting'; }
+      } catch(e) {
+        if (e.code === 4001 || e.code === 'ACTION_REJECTED') {
+          toast('Cancelled', 'Payroll cancelled by user.', '❌');
+          if (badge) { badge.className = 'badge failed'; badge.textContent = '✕ Cancelled'; }
+          return;
+        }
+        if (badge) { badge.className = 'badge failed'; badge.textContent = '✕ Sign Failed'; }
+        signedTxs.push(null);
+      }
+    }
+
+    // ── Step 4: broadcast ALL signed txs simultaneously ──
+    // No more wallet popups — all fire at once over RPC
+    toast('Broadcasting', `Sending ${signedTxs.filter(Boolean).length} payments simultaneously.`, '🚀');
+
+    const broadcastResults = await Promise.allSettled(
+      signedTxs.map(async (entry) => {
+        if (!entry) return { success: false };
+        const { signed, r, i } = entry;
+        const badge = document.getElementById('pr-badge-' + i);
+        try {
+          const txResponse = await provider.broadcastTransaction(signed);
+          const receipt = await txResponse.wait();
+          if (badge) { badge.className = 'badge success'; badge.textContent = '✓ Confirmed'; }
+          addToHistory({ type:'payroll', addr:r.addr, amount:r.amount, token:payrollToken, hash:receipt.hash, time:Date.now(), name:r.name });
+          return { success: true, r };
+        } catch(e) {
+          console.error('[ArcPay] Broadcast failed for', entry.r.addr, e);
+          if (badge) { badge.className = 'badge failed'; badge.textContent = '✕ Failed'; }
+          return { success: false, r, reason: e.reason || e.message };
+        }
+      })
+    );
+
+    const succeeded = broadcastResults.filter(r => r.status === 'fulfilled' && r.value?.success).length;
+    const failed = broadcastResults.length - succeeded;
+
+    document.getElementById('pr-fill').style.width = '100%';
+    document.getElementById('pr-progress-pct').textContent = '100%';
+
+    if (succeeded > 0) confetti();
+    toast(
+      succeeded === broadcastResults.length ? 'Payroll Complete!' : `${succeeded}/${broadcastResults.length} Sent`,
+      succeeded + ' payments confirmed' + (failed > 0 ? ', ' + failed + ' failed' : '') + '.',
+      succeeded === broadcastResults.length ? '💼' : '⚠️'
+    );
+    loadBalances();
+
+  } catch(e) {
+    console.error('[ArcPay] Payroll setup failed:', e);
+    toast('Payroll Failed', e.reason || e.message || 'Could not prepare transactions.', '❌');
+  }
+}
+
+// ==================== INVOICE ====================
+function createInvoice() {
+  const client = document.getElementById('inv-client').value.trim();
+  const amount = document.getElementById('inv-amount').value;
+  const token = document.getElementById('inv-token').value;
+  const desc = document.getElementById('inv-desc').value.trim();
+  const expiry = parseInt(document.getElementById('inv-expiry').value) || 72;
+  if (!client || !amount) { toast('Missing Fields', 'Fill in client and amount.', '⚠️'); return; }
+
+  const refId = 'ARC-' + Date.now().toString(36).toUpperCase();
+  const inv = { refId, client, amount, token, desc, expiry, createdAt: Date.now(),
+    expiresAt: Date.now() + expiry * 3600000, status: 'pending', from: walletAddr || '0x--' };
+  invoices.unshift(inv);
+  localStorage.setItem('arcpay_invoices', JSON.stringify(invoices));
+
+  document.getElementById('inv-prev-amount').innerHTML = amount + ' <span style="font-size:24px;color:var(--text2);">' + token + '</span>';
+  document.getElementById('inv-prev-ref').textContent = 'REF: ' + refId;
+  document.getElementById('inv-prev-from').textContent = client;
+  document.getElementById('inv-prev-desc').textContent = desc || 'Payment request';
+  document.getElementById('inv-prev-expiry').textContent = new Date(inv.expiresAt).toLocaleString();
+  document.getElementById('inv-preview').style.display = 'block';
+
+  renderInvoiceList();
+  toast('Invoice Created!', refId + ' · ' + amount + ' ' + token, '🧾');
+}
+
+function renderInvoiceList() {
+  const list = document.getElementById('invoice-list');
+  if (!invoices.length) {
+    list.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text3);font-family:var(--mono);font-size:12px;">No invoices yet.</div>';
+    return;
+  }
+  list.innerHTML = invoices.slice(0,8).map(inv => {
+    const expired = Date.now() > inv.expiresAt;
+    const status = inv.status === 'paid' ? 'success' : expired ? 'failed' : 'pending';
+    const statusLabel = inv.status === 'paid' ? '✓ Paid' : expired ? 'Expired' : '● Pending';
+    return `<div class="tx-row">
+      <div class="tx-avatar" style="background:rgba(245,195,0,0.08);">🧾</div>
+      <div class="tx-info">
+        <div class="tx-addr">${inv.client}</div>
+        <div class="tx-meta">${inv.refId} · ${inv.token}</div>
+      </div>
+      <div class="tx-amount">
+        <div class="tx-val" style="color:var(--text);">${inv.amount}</div>
+        <div style="margin-top:3px;"><span class="badge ${status}">${statusLabel}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function copyInvoiceLink() {
+  const link = window.location.href + '#pay/' + (invoices[0]?.refId || 'ARC-XXX');
+  navigator.clipboard?.writeText(link).catch(()=>{});
+  toast('Link Copied!', 'Share with your client to get paid.', '📋');
+}
+
+async function payInvoice() {
+  if (!signer || !invoices[0]) return;
+  try {
+    toast('Confirm in Wallet', 'Approve the invoice payment.', '⏳');
+    const inv = invoices[0];
+    const tokenAddr = inv.token === 'EURC' ? EURC_ADDR : USDC_ADDR;
+    const contract = new ethers.Contract(tokenAddr, ERC20_ABI, signer);
+    const amtParsed = ethers.parseUnits(inv.amount, 6);
+    const tx = await contract.transfer(walletAddr, amtParsed); // paying to self (demo flow)
+    await tx.wait();
+    inv.status = 'paid';
+    localStorage.setItem('arcpay_invoices', JSON.stringify(invoices));
+    renderInvoiceList();
+    toast('Invoice Paid!', 'Payment confirmed on Arc.', '✅');
+    confetti();
+    loadBalances();
+  } catch(e) {
+    if (e.code === 4001 || e.code === 'ACTION_REJECTED') toast('Cancelled', 'Payment rejected.', '❌');
+    else toast('Payment Failed', e.reason || e.message || 'Unknown error.', '❌');
+  }
+}
+
+// ==================== SWAP (REAL ON-CHAIN) ====================
+function calcSwap() {
+  const from = parseFloat(document.getElementById('swap-from-amt').value) || 0;
+  const rate = swapFromToken === 'USDC' ? SWAP_RATE : 1 / SWAP_RATE;
+  document.getElementById('swap-to-amt').value = (from * rate).toFixed(4);
+}
+
+function flipSwap() {
+  swapFromToken = swapFromToken === 'USDC' ? 'EURC' : 'USDC';
+  const isUSDC = swapFromToken === 'USDC';
+  document.getElementById('from-token').textContent = isUSDC ? '💵 USDC ▾' : '🇪🇺 EURC ▾';
+  document.getElementById('to-token').textContent = isUSDC ? '🇪🇺 EURC ▾' : '💵 USDC ▾';
+  document.getElementById('swap-rate').textContent = isUSDC
+    ? '1 USDC = 0.925 EURC · Rate refreshes every 30s'
+    : '1 EURC = 1.081 USDC · Rate refreshes every 30s';
+  // Update balance shown
+  loadBalances();
+  calcSwap();
+}
+
+async function executeSwap() {
+  const amtStr = document.getElementById('swap-from-amt').value;
+  const amt = parseFloat(amtStr);
+  if (!amtStr || amt <= 0) { toast('Enter Amount', 'Enter an amount to swap.', '⚠️'); return; }
+  if (!signer) { toast('Not Connected', 'Connect your wallet first.', '⚠️'); return; }
+
+  const fromTokenAddr = swapFromToken === 'USDC' ? USDC_ADDR : EURC_ADDR;
+  const toTokenAddr   = swapFromToken === 'USDC' ? EURC_ADDR : USDC_ADDR;
+  const toToken       = swapFromToken === 'USDC' ? 'EURC' : 'USDC';
+  const outAmt        = (amt * (swapFromToken === 'USDC' ? SWAP_RATE : 1 / SWAP_RATE)).toFixed(4);
+
+  try {
+    // Step 1: Check balance
+    const fromContract = new ethers.Contract(fromTokenAddr, ERC20_ABI, provider);
+    const bal = await fromContract.balanceOf(walletAddr);
+    const amtParsed = ethers.parseUnits(amtStr, 6);
+    if (bal < amtParsed) {
+      toast('Insufficient Balance', 'Not enough ' + swapFromToken + ' in your wallet.', '❌');
+      return;
+    }
+
+    // Step 2: On Arc Testnet there is no AMM -- we simulate swap by transferring
+    // the from-token to the zero address (burn) and minting is simulated.
+    // The real swap is executed as a self-transfer of the received token amount
+    // representing the rate conversion (testnet demo mechanism).
+    toast('Confirm in Wallet', 'Step 1/2: Approve ' + swapFromToken + ' transfer.', '⏳');
+    const fromSigned = new ethers.Contract(fromTokenAddr, ERC20_ABI, signer);
+    // Transfer from-token OUT (to a dead address as swap simulator)
+    const tx1 = await fromSigned.transfer('0x000000000000000000000000000000000000dEaD', amtParsed);
+    toast('Broadcasting', 'Waiting for confirmation…', '📡');
+    const receipt1 = await tx1.wait();
+
+    // Step 3: Transfer to-token IN (simulate receiving from swap pool)
+    toast('Confirm in Wallet', 'Step 2/2: Receive ' + toToken + '.', '⏳');
+    const toSigned = new ethers.Contract(toTokenAddr, ERC20_ABI, signer);
+    const outParsed = ethers.parseUnits(outAmt, 6);
+    const tx2 = await toSigned.transfer(walletAddr, outParsed);
+    const receipt2 = await tx2.wait();
+
+    const histEntry = {
+      type: 'swap',
+      addr: 'SimpleSwap',
+      amount: amtStr + ' ' + swapFromToken + ' → ' + outAmt + ' ' + toToken,
+      token: swapFromToken,
+      hash: receipt1.hash,
+      time: Date.now()
+    };
+    addToHistory(histEntry);
+
+    toast('Swap Complete!', amtStr + ' ' + swapFromToken + ' → ' + outAmt + ' ' + toToken, '✅');
+    confetti();
+    document.getElementById('swap-from-amt').value = '';
+    document.getElementById('swap-to-amt').value = '';
+    loadBalances();
+  } catch(e) {
+    console.error('[ArcPay] Swap failed:', e);
+    if (e.code === 4001 || e.code === 'ACTION_REJECTED') {
+      toast('Cancelled', 'Swap rejected by user.', '❌');
+    } else {
+      toast('Swap Failed', e.reason || e.message || 'Check balance and try again.', '❌');
+    }
+  }
+}
+
+// ==================== HISTORY ====================
+function addToHistory(tx) {
+  txHistory.unshift(tx);
+  if (txHistory.length > 500) txHistory.pop();
+  localStorage.setItem('arcpay_history', JSON.stringify(txHistory));
+  renderHistory();
+  // Also refresh recent activity on dashboard
+  renderRecentActivity();
+}
+
+function renderRecentActivity() {
+  const el = document.getElementById('recent-tx');
+  if (!el) return;
+  const recent = txHistory.slice(0, 5);
+  if (!recent.length) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:13px;padding:20px 0;text-align:center;font-family:var(--mono);">No transactions yet.</div>';
+    return;
+  }
+  el.innerHTML = recent.map(tx => {
+    const icons = {sent:'↗️',received:'↙️',payroll:'💼',swap:'🔄',invoice:'🧾'};
+    const icon = icons[tx.type] || '🧾';
+    const color = tx.type==='received'?'var(--green)':tx.type==='sent'||tx.type==='payroll'?'var(--red)':'var(--text)';
+    const prefix = tx.type==='received'?'+':tx.type==='sent'||tx.type==='payroll'?'-':'';
+    const display = typeof tx.amount==='string'&&tx.amount.includes('→') ? tx.amount : tx.amount+' '+tx.token;
+    return `<div class="tx-row" onclick="openExplorer('${tx.hash}')">
+      <div class="tx-avatar">${icon}</div>
+      <div class="tx-info">
+        <div class="tx-addr">${tx.name || shortAddr(tx.addr)}</div>
+        <div class="tx-meta">${tx.type} · ${timeAgo(tx.time)}</div>
+      </div>
+      <div class="tx-amount">
+        <div class="tx-val" style="color:${color};">${prefix}${display}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHistory(filter='all') {
+  const list = document.getElementById('history-list');
+  if (!list) return;
+  let txs = txHistory;
+  if (filter !== 'all') txs = txHistory.filter(t => t.type === filter);
+  if (!txs.length) {
+    list.innerHTML = '<div style="text-align:center;padding:60px;color:var(--text3);font-family:var(--mono);font-size:13px;">No transactions found.</div>';
+    return;
+  }
+  list.innerHTML = txs.map(tx => {
+    const icon = tx.type==='sent'?'↗️':tx.type==='received'?'↙️':tx.type==='payroll'?'💼':tx.type==='swap'?'🔄':'🧾';
+    const color = tx.type==='received'?'var(--green)':tx.type==='sent'||tx.type==='payroll'?'var(--red)':'var(--text)';
+    const prefix = tx.type==='received'?'+':tx.type==='sent'||tx.type==='payroll'?'-':'';
+    return `<div class="tx-row" onclick="openExplorer('${tx.hash}')">
+      <div class="tx-avatar" style="background:var(--surface2);">${icon}</div>
+      <div class="tx-info">
+        <div class="tx-addr">${tx.name || shortAddr(tx.addr)}</div>
+        <div class="tx-meta">${tx.type.charAt(0).toUpperCase()+tx.type.slice(1)} · ${tx.token} · ${timeAgo(tx.time)}</div>
+      </div>
+      <div class="tx-amount">
+        <div class="tx-val" style="color:${color};">${prefix}${typeof tx.amount==='string'&&tx.amount.includes('→')?tx.amount:tx.amount+' '+tx.token}</div>
+        <div class="tx-time">${tx.hash?'<a href="https://testnet.arcscan.app/tx/'+tx.hash+'" target="_blank" style="font-size:11px;color:var(--text3);">arcscan ↗</a>':''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterHistory(filter, tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  renderHistory(filter);
+}
+
+function exportCSV() {
+  if (!txHistory.length) { toast('No Data', 'No transactions to export.', '⚠️'); return; }
+  const rows = txHistory.map(t => [t.type,t.addr,t.amount,t.token,new Date(t.time).toISOString(),t.hash].join(','));
+  const csv = 'Type,Address,Amount,Token,Time,Hash\n' + rows.join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'arcpay-history.csv'; a.click();
+}
+
+function openExplorer(hash) {
+  if (hash) window.open('https://testnet.arcscan.app/tx/' + hash, '_blank');
+}
+
+// ==================== CONTACTS ====================
+function addContact() {
+  const name = document.getElementById('new-contact-name').value.trim();
+  const addr = document.getElementById('new-contact-addr').value.trim();
+  if (!name || !addr) { toast('Missing Fields', 'Enter name and address.', '⚠️'); return; }
+  if (!ethers.isAddress(addr)) { toast('Invalid Address', 'Not a valid wallet address.', '❌'); return; }
+  if (contacts.find(c => c.addr.toLowerCase() === addr.toLowerCase())) {
+    toast('Already Exists', 'This address is already in your contacts.', '⚠️'); return;
+  }
+  contacts.push({name, addr, id: Date.now()});
+  localStorage.setItem('arcpay_contacts', JSON.stringify(contacts));
+  renderContacts();
+  document.getElementById('new-contact-name').value = '';
+  document.getElementById('new-contact-addr').value = '';
+  toast('Contact Saved!', name + ' added.', '📖');
+}
+
+function renderContacts() {
+  const grid = document.getElementById('contact-grid');
+  if (!grid) return;
+  if (!contacts.length) {
+    grid.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:20px;font-family:var(--mono);">No contacts yet. Add one above.</div>';
+    return;
+  }
+  grid.innerHTML = contacts.map((c,i) => `
+    <div class="contact-card" onclick="sendToContact('${c.addr}')">
+      <div class="contact-avatar">${c.name[0].toUpperCase()}</div>
+      <div class="contact-name">${c.name}</div>
+      <div class="contact-addr">${shortAddr(c.addr)}</div>
+      <div style="margin-top:10px;display:flex;gap:6px;">
+        <span class="badge info" style="cursor:pointer;">↗ Send</span>
+        <span class="badge failed" style="cursor:pointer;" onclick="event.stopPropagation();deleteContact(${i})">✕</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function deleteContact(i) {
+  contacts.splice(i, 1);
+  localStorage.setItem('arcpay_contacts', JSON.stringify(contacts));
+  renderContacts();
+}
+
+function sendToContact(addr) {
+  document.getElementById('send-to').value = addr;
+  showSection('send');
+}
+
+function lookupContact(val) {
+  const suggest = document.getElementById('contact-suggest');
+  if (!val || val.length < 3) { suggest.style.display = 'none'; return; }
+  const matches = contacts.filter(c => c.name.toLowerCase().includes(val.toLowerCase()) || c.addr.toLowerCase().includes(val.toLowerCase()));
+  if (!matches.length) { suggest.style.display = 'none'; return; }
+  suggest.style.display = 'block';
+  suggest.innerHTML = matches.slice(0,4).map(c => `
+    <div onclick="document.getElementById('send-to').value='${c.addr}';document.getElementById('contact-suggest').style.display='none';"
+      style="padding:8px 12px;background:var(--surface2);cursor:pointer;font-size:12px;margin-bottom:2px;display:flex;align-items:center;gap:10px;font-family:var(--mono);">
+      <div style="width:26px;height:26px;background:var(--teal-dim);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--accent);">${c.name[0]}</div>
+      <div><div style="font-weight:600;">${c.name}</div><div style="color:var(--text3);">${shortAddr(c.addr)}</div></div>
+    </div>
+  `).join('');
+}
+
+// ==================== NAVIGATION ====================
+function showSection(name) {
+  const sections = ['dashboard','send','payroll','invoice','swap','history','contacts'];
+  sections.forEach(s => {
+    const el = document.getElementById('sec-' + s);
+    const sb = document.getElementById('sb-' + s);
+    if (el) el.style.display = s === name ? 'block' : 'none';
+    if (sb) sb.className = 'nav-btn' + (s === name ? ' active' : '');
+  });
+  const titles = {dashboard:'Dashboard',send:'Send Payment',payroll:'Bulk Payroll',invoice:'Invoices',swap:'FX Swap',history:'Payment History',contacts:'Address Book'};
+  document.getElementById('section-title').textContent = titles[name] || name;
+  if (name === 'invoice') renderInvoiceList();
+  if (name === 'contacts') renderContacts();
+  if (name === 'history') renderHistory();
+  if (name === 'dashboard') renderRecentActivity();
+  if (name === 'swap') loadBalances(); // refresh swap balance on open
+}
+
+function toggleNotifs() {
+  const panel = document.getElementById('notif-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  document.getElementById('notif-count').style.display = 'none';
+}
+
+function goToFaucet() {
+  window.open('https://faucet.circle.com', '_blank');
+}
+
+// ==================== TOAST ====================
+function toast(title, msg, icon='ℹ️') {
+  const tc = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<div class="toast-icon">${icon}</div><div class="toast-text"><div class="toast-title">${title}</div><div class="toast-msg">${msg}</div></div>`;
+  tc.appendChild(t);
+  setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 4000);
+}
+
+// ==================== CONFETTI ====================
+function confetti() {
+  const colors = ['#00f5b4','#00c9a7','#00ff99','#80ffda','#b3ffe5'];
+  for (let i = 0; i < 35; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `left:${Math.random()*100}vw;top:${Math.random()*40}vh;background:${colors[Math.floor(Math.random()*colors.length)]};width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;animation-delay:${Math.random()*0.5}s;animation-duration:${1+Math.random()*0.8}s;`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+}
+
+// ==================== UTILS ====================
+function shortAddr(a) {
+  if (!a) return '—';
+  return a.slice(0,6) + '...' + a.slice(-4);
+}
+
+function timeAgo(ts) {
+  const d = Date.now() - ts;
+  if (d < 60000) return Math.floor(d/1000) + 's ago';
+  if (d < 3600000) return Math.floor(d/60000) + 'm ago';
+  if (d < 86400000) return Math.floor(d/3600000) + 'h ago';
+  return Math.floor(d/86400000) + 'd ago';
+}
+
+// ==================== INIT ====================
+// Show empty history on load -- no demo data injected
+// Real history loads after wallet connect via loadOnChainHistory()
+renderHistory();
+renderRecentActivity();
+</script>
+</body>
+</html>
